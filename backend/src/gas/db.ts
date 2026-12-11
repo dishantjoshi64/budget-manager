@@ -1,7 +1,7 @@
 // The Google Sheet is the database: one tab per table, a header row, one row per record.
 // All reads and writes go through this file, so the storage could be swapped later.
 
-import type { Category, Rule, Settings, Transaction } from '../../../shared/types';
+import type { Category, Recurring, Rule, Settings, Transaction } from '../../../shared/types';
 import { DEFAULT_SETTINGS } from '../../../shared/defaults';
 import { requireProp } from './config';
 
@@ -158,6 +158,19 @@ export const rules = new Table<Rule>(
   'pattern',
 );
 
+export const recurring = new Table<Recurring>(
+  'Recurring',
+  [
+    ['id', 'string'],
+    ['merchant', 'string'],
+    ['amount', 'number'],
+    ['categoryId', 'string'],
+    ['day', 'number'],
+    ['active', 'bool'],
+  ],
+  'id',
+);
+
 interface KV {
   key: string;
   value: string;
@@ -177,7 +190,7 @@ export const processedEmails = new Table<Seen>(
   'key',
 );
 
-export const ALL_TABLES = [transactions, categories, rules, settingsTable, sentAlerts, processedEmails];
+export const ALL_TABLES = [transactions, categories, rules, recurring, settingsTable, sentAlerts, processedEmails];
 
 export function getSettings(): Settings {
   const kv = Object.fromEntries(settingsTable.all().map((r) => [r.key, r.value]));

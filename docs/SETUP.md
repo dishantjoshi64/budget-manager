@@ -36,7 +36,7 @@ npm install
    - the link to your new **Budget Manager Data** Google Sheet
    - your **API token**. Copy it; the app and the Shortcut need it.
 
-`setup` also schedules the Gmail check every 15 minutes and a daily job at 6 am. Emails from before setup are ignored.
+`setup` also schedules the Gmail check every 15 minutes and a daily job at 6 am (adds monthly card charges and marks bills paid on their date). Emails from before setup are ignored.
 
 ## 4. Publish the backend as a web app
 
@@ -72,6 +72,10 @@ Without a key everything else still works; receipts and automatic guesses for un
 ## 8. Apple Pay
 
 Follow [SHORTCUT.md](SHORTCUT.md).
+
+## After an update that adds a new tab
+
+If a new version adds a table (for example **Recurring**), run **setup** again once after `npm run deploy:backend`. It only adds what's missing; your data and token are kept.
 
 ## If something goes wrong
 

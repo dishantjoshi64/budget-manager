@@ -9,6 +9,7 @@ const SOURCE_LABEL: Record<Transaction['source'], string> = {
   shortcut: 'Apple Pay',
   manual: 'Manual',
   receipt: 'Receipt',
+  recurring: 'Monthly charge',
 };
 
 let openId: string | null = null;

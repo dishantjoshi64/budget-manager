@@ -105,10 +105,12 @@ function handleBill(notice: ReturnType<(typeof BILL_PARSERS)[number]['parse']>, 
   return 'recorded';
 }
 
-/** Daily: bills whose withdrawal date has arrived become real spending. */
+/** Daily: bills and recurring charges whose date has arrived become real spending. */
 export function postDueBills(): number {
   const t = today();
-  const due = db.transactions.all().filter((x) => x.source === 'bill-email' && x.status === 'upcoming' && x.date <= t);
+  const due = db.transactions
+    .all()
+    .filter((x) => (x.source === 'bill-email' || x.source === 'recurring') && x.status === 'upcoming' && x.date <= t);
   due.forEach((x) => post(x.id, {}));
   return due.length;
 }

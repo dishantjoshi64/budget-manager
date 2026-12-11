@@ -23,7 +23,7 @@ export interface Category {
   sortOrder: number;
 }
 
-export type TxnSource = 'chexy' | 'bill-email' | 'shortcut' | 'manual' | 'receipt';
+export type TxnSource = 'chexy' | 'bill-email' | 'shortcut' | 'manual' | 'receipt' | 'recurring';
 export type TxnStatus = 'posted' | 'upcoming';
 
 export interface Transaction {
@@ -72,6 +72,17 @@ export interface CategorySummary {
   ratio: number;
 }
 
+/** A charge that hits a card every month without an email (e.g. a phone bill on autopay). */
+export interface Recurring {
+  id: string;
+  merchant: string;
+  amount: number;
+  categoryId: string;
+  /** Day of the month it is charged (29-31 fall back to the month's last day). */
+  day: number;
+  active: boolean;
+}
+
 export interface MonthState {
   month: string;
   categories: Category[];
@@ -82,6 +93,7 @@ export interface MonthState {
   totalBudget: number;
   settings: Settings;
   rules: Rule[];
+  recurring: Recurring[];
 }
 
 /** One line of a receipt, as proposed by the AI and confirmed by the user. */
@@ -117,6 +129,8 @@ export interface ApiRequestMap {
   deleteCategory: { id: string };
   saveSettings: { settings: Partial<Settings> };
   deleteRule: { pattern: string };
+  saveRecurring: { recurring: Partial<Recurring> & Pick<Recurring, 'merchant' | 'amount' | 'categoryId' | 'day'> };
+  deleteRecurring: { id: string };
   importSetup: { setup: SetupImport };
   shortcut: { merchant: string; amount: string | number; card?: string; date?: string };
   parseReceipt: { imageBase64: string; mimeType: string };
@@ -132,6 +146,8 @@ export interface ApiResponseMap {
   deleteCategory: { ok: true };
   saveSettings: { settings: Settings };
   deleteRule: { ok: true };
+  saveRecurring: { recurring: Recurring };
+  deleteRecurring: { ok: true };
   importSetup: { categories: number; rules: number };
   shortcut: { message: string; txnId: string; duplicate: boolean };
   parseReceipt: ReceiptParse;
@@ -148,4 +164,5 @@ export interface SetupImport {
   categories?: Array<Partial<Category> & { name: string }>;
   rules?: Array<{ pattern: string; categoryId: string }>;
   settings?: Partial<Settings>;
+  recurring?: Array<Pick<Recurring, 'merchant' | 'amount' | 'categoryId' | 'day'> & { id?: string }>;
 }

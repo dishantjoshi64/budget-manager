@@ -5,7 +5,7 @@ import { getProp, setProp } from './gas/config';
 import * as db from './gas/db';
 import { handlePost, withLock } from './gas/api';
 import { postDueBills, syncEmail as runSync } from './gas/gmail';
-import { seedDefaultCategories } from './gas/service';
+import { addRecurringForMonth, seedDefaultCategories } from './gas/service';
 
 /** Run once from the Apps Script editor. Safe to run again: it only adds what's missing. */
 export function setup(): void {
@@ -41,8 +41,9 @@ export function syncEmail(): void {
 
 /** Every morning. */
 export function daily(): void {
+  const added = withLock(addRecurringForMonth);
   const n = withLock(postDueBills);
-  console.log(`Posted ${n} due bill(s).`);
+  console.log(`Added ${added} recurring charge(s); posted ${n} due charge(s).`);
 }
 
 /** Run from the editor if you ever need a new token (the old one stops working). */

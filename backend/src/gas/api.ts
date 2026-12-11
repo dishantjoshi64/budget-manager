@@ -21,6 +21,8 @@ const WRITE_ACTIONS = new Set<ApiAction>([
   'deleteRule',
   'importSetup',
   'shortcut',
+  'saveRecurring',
+  'deleteRecurring',
 ]);
 
 const handlers: Handlers = {
@@ -48,6 +50,11 @@ const handlers: Handlers = {
     return { ok: true };
   },
   importSetup: (p) => svc.importSetup(p.setup),
+  saveRecurring: (p) => ({ recurring: svc.saveRecurring(p.recurring) }),
+  deleteRecurring: (p) => {
+    svc.deleteRecurring(p.id);
+    return { ok: true };
+  },
   shortcut: (p) => svc.fromShortcut(p),
   parseReceipt: (p) => svc.parseReceiptImage(p.imageBase64, p.mimeType),
 };

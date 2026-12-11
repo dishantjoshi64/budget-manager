@@ -1,6 +1,6 @@
-import type { Category } from '../../../shared/types';
+import type { Category, Recurring } from '../../../shared/types';
 import { call } from '../api';
-import { act, app, categoriesFor } from '../app';
+import { act, app, categoriesFor, categoryName } from '../app';
 import { h, money, todayLocal, toast } from '../dom';
 
 export function budgetsView(): HTMLElement {
@@ -15,6 +15,10 @@ export function budgetsView(): HTMLElement {
     h('p', { class: 'muted' }, `Monthly total ${money(total)}. Budgets reset on the 1st; nothing carries over.`),
     h('div', { class: 'card list' }, monthly.map(budgetRow)),
     newCategoryForm(),
+    h('h2', null, 'Monthly card charges'),
+    h('p', { class: 'muted' }, 'Bills charged to a card each month with no email or Apple Pay tap. Each month they show as upcoming, then count on their day.'),
+    app.data!.recurring.length ? h('div', { class: 'card list' }, app.data!.recurring.map(recurringRow)) : null,
+    newRecurringForm(),
     h('h2', null, 'Trips'),
     h('p', { class: 'muted' }, 'While a trip is on, new spending goes to it instead of your monthly categories (bills like rent stay where they are).'),
     trips.length ? h('div', { class: 'card list' }, trips.map(tripRow)) : null,
@@ -132,5 +136,48 @@ function newTripForm(): HTMLElement {
     h('div', { class: 'two' }, name, budget),
     h('div', { class: 'two' }, h('label', null, 'From', start), h('label', null, 'To (optional)', end)),
     h('button', { type: 'submit', class: 'secondary' }, 'Add trip'),
+  );
+}
+
+function recurringRow(r: Recurring): HTMLElement {
+  return h(
+    'div',
+    { class: 'row' },
+    h('div', { class: 'grow' }, h('div', null, r.merchant), h('small', null, `${money(r.amount)} on day ${r.day} · ${categoryName(r.categoryId)}`)),
+    h(
+      'button',
+      {
+        class: 'icon',
+        'aria-label': `Remove ${r.merchant}`,
+        onclick: () => confirm(`Stop adding "${r.merchant}" each month?`) && void act(() => call('deleteRecurring', { id: r.id }), 'Removed.'),
+      },
+      '×',
+    ),
+  );
+}
+
+function newRecurringForm(): HTMLElement {
+  const name = h('input', { placeholder: "Name, e.g. Rogers (wife's phone)", required: true });
+  const amount = h('input', { type: 'number', step: '0.01', inputmode: 'decimal', placeholder: 'Amount', required: true });
+  const day = h('input', { type: 'number', min: '1', max: '31', inputmode: 'numeric', placeholder: 'Day of month', required: true });
+  const category = h('select', null, categoriesFor('monthly').map((c) => h('option', { value: c.id }, c.name)));
+  return h(
+    'form',
+    {
+      class: 'card form',
+      onsubmit: (e: Event) => {
+        e.preventDefault();
+        const d = Number(day.value);
+        if (!name.value.trim() || !(Number(amount.value) > 0) || !(d >= 1 && d <= 31)) return toast('Fill in a name, an amount and a day from 1 to 31.', 'error');
+        void act(
+          () => call('saveRecurring', { recurring: { merchant: name.value.trim(), amount: Number(amount.value), day: d, categoryId: category.value } }),
+          'Monthly charge added.',
+        );
+      },
+    },
+    h('label', null, 'Name', name),
+    h('div', { class: 'two' }, h('label', null, 'Amount', amount), h('label', null, 'Day of month', day)),
+    h('label', null, 'Category', category),
+    h('button', { type: 'submit', class: 'secondary' }, 'Add monthly charge'),
   );
 }

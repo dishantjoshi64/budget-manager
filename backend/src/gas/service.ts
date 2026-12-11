@@ -4,6 +4,7 @@ import type {
   ApiRequestMap,
   Category,
   MonthState,
+  Recurring,
   ReceiptParse,
   SetupImport,
   Transaction,
@@ -15,6 +16,7 @@ import { chooseCategory, matchRule, ruleFor } from '../logic/categorize';
 import { crossedLevels, money, spendMessage, summarize } from '../logic/budget';
 import { findDuplicate } from '../logic/dedupe';
 import { splitReceipt } from '../logic/receipt';
+import { missingForMonth } from '../logic/recurring';
 import { monthOf, parseMoney, round2 } from '../logic/text';
 import { newId, nowIso, ownerEmail, today } from './config';
 import * as db from './db';
@@ -40,6 +42,7 @@ export function getMonth(month: string): MonthState {
     totalBudget,
     settings: db.getSettings(),
     rules: db.rules.all(),
+    recurring: db.recurring.all(),
   };
 }
 
@@ -291,8 +294,60 @@ export function importSetup(setup: SetupImport): { categories: number; rules: nu
     learnRule(r.pattern, r.categoryId);
     nRules++;
   }
+  for (const r of setup.recurring ?? []) {
+    if (!db.categories.find(r.categoryId)) continue;
+    saveRecurring({ ...r, id: r.id ?? slugify(r.merchant) });
+  }
   if (setup.settings) db.saveSettings(setup.settings);
   return { categories: nCats, rules: nRules };
+}
+
+// ---- recurring card charges ---------------------------------------------
+
+export function saveRecurring(input: ApiRequestMap['saveRecurring']['recurring']): Recurring {
+  if (!input.merchant?.trim()) throw new Error('Give the charge a name.');
+  if (!(input.amount > 0)) throw new Error('The amount must be more than 0.');
+  if (!db.categories.find(input.categoryId)) throw new Error('Unknown category.');
+  const item: Recurring = {
+    id: input.id || slugify(input.merchant),
+    merchant: input.merchant.trim(),
+    amount: round2(input.amount),
+    categoryId: input.categoryId,
+    day: Math.min(31, Math.max(1, Math.round(input.day) || 1)),
+    active: input.active ?? true,
+  };
+  db.recurring.upsert(item);
+  addRecurringForMonth();
+  return item;
+}
+
+export function deleteRecurring(id: string): void {
+  db.recurring.remove(id);
+  // This month's entry, if still upcoming, goes too; a paid one stays as history.
+  db.transactions
+    .all()
+    .filter((t) => t.externalId?.startsWith(`recurring:${id}:`) && t.status === 'upcoming')
+    .forEach((t) => db.transactions.remove(t.id));
+}
+
+/** Adds this month's entry for each recurring charge: upcoming until its day, then paid. */
+export function addRecurringForMonth(): number {
+  const now = today();
+  const month = monthOf(now);
+  const keys = new Set(db.transactions.all().map((t) => t.externalId ?? ''));
+  const due = missingForMonth(db.recurring.all(), month, keys);
+  for (const d of due) {
+    record({
+      date: d.date,
+      amount: d.item.amount,
+      merchant: d.item.merchant,
+      categoryId: d.item.categoryId,
+      source: 'recurring',
+      status: d.date > now ? 'upcoming' : 'posted',
+      externalId: d.key,
+    });
+  }
+  return due.length;
 }
 
 // ---- Shortcut and receipts ----------------------------------------------

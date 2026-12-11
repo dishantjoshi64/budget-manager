@@ -4,6 +4,7 @@ import { chooseCategory, matchRule, ruleFor } from '../backend/src/logic/categor
 import { crossedLevels, spendMessage, summarize } from '../backend/src/logic/budget';
 import { findDuplicate } from '../backend/src/logic/dedupe';
 import { splitReceipt } from '../backend/src/logic/receipt';
+import { missingForMonth, recurringDate, recurringKey } from '../backend/src/logic/recurring';
 import { normalizeMerchant, parseHumanDate, parseMoney } from '../backend/src/logic/text';
 
 const cat = (id: string, extra: Partial<Category> = {}): Category => ({
@@ -144,5 +145,22 @@ describe('receipt split', () => {
     expect(lines.map((l) => l.categoryId)).toEqual(['household', 'groceries']);
     expect(lines.reduce((s, l) => s + l.amount, 0)).toBeCloseTo(21.73, 2);
     expect(lines[1]!.description).toBe('Milk, Bread');
+  });
+});
+
+describe('recurring charges', () => {
+  it('clamps the day to the month', () => {
+    expect(recurringDate('2027-02', 31)).toBe('2027-02-28');
+    expect(recurringDate('2028-02', 30)).toBe('2028-02-29');
+    expect(recurringDate('2026-12', 5)).toBe('2026-12-05');
+  });
+  it('lists only active charges not yet entered this month', () => {
+    const items = [
+      { id: 'a', merchant: 'Phone', amount: 10, categoryId: 'other', day: 3, active: true },
+      { id: 'b', merchant: 'Gym', amount: 20, categoryId: 'other', day: 9, active: true },
+      { id: 'c', merchant: 'Old', amount: 5, categoryId: 'other', day: 1, active: false },
+    ];
+    const due = missingForMonth(items, '2026-12', new Set([recurringKey({ id: 'a' }, '2026-12')]));
+    expect(due.map((d) => [d.item.id, d.date])).toEqual([['b', '2026-12-09']]);
   });
 });
