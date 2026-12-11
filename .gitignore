@@ -1,0 +1,11 @@
+node_modules/
+dist/
+backend/dist/
+web/dist/
+# clasp files hold your personal script id and login; keep them local
+.clasp.json
+.clasprc.json
+# never commit real emails, receipts or exports
+private/
+*.local.json
+.DS_Store

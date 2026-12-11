@@ -1,0 +1,24 @@
+{
+  "name": "budget-manager",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Personal budget manager: Gmail (Chexy, bills) + Apple Pay Shortcut + receipts, on Google Apps Script and GitHub Pages.",
+  "scripts": {
+    "build:backend": "node backend/build.mjs",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build": "npm run build:backend && npm run build:web",
+    "dev:web": "vite --config web/vite.config.ts",
+    "typecheck": "tsc -p backend/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "deploy:backend": "npm run build:backend && clasp push --force"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@types/google-apps-script": "^2.0.18",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
