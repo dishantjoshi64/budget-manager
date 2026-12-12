@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   alertThreshold: 0.75,
   emailAlerts: true,
   monthlyIncome: 0,
+  receiptSenders: '',
 };
 
 export function slugify(name: string): string {

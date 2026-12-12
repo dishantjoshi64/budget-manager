@@ -45,7 +45,7 @@ export interface CategoryChoice {
  * Picks a category:
  * 1. one given explicitly (manual entry, receipt line)
  * 2. a learned rule for the merchant
- * 3. a guess (e.g. from AI), if provided
+ * 3. a hint from the source (e.g. Skip -> eating out), then a guess (e.g. from AI)
  * 4. "Other"
  * An active trip then takes over, except for fixed bills (rent, insurance, ...).
  */
@@ -55,9 +55,10 @@ export function chooseCategory(args: {
   categories: readonly Category[];
   rules: readonly Rule[];
   explicitId?: string;
+  hintId?: string;
   guess?: (merchant: string) => string | null;
 }): CategoryChoice {
-  const { merchant, date, categories, rules, explicitId, guess } = args;
+  const { merchant, date, categories, rules, explicitId, hintId, guess } = args;
   const valid = (id: string | null | undefined): id is string =>
     !!id && categories.some((c) => c.id === id && !c.archived);
 
@@ -66,6 +67,7 @@ export function chooseCategory(args: {
   let base: CategoryChoice;
   const rule = matchRule(merchant, rules);
   if (rule && valid(rule.categoryId)) base = { categoryId: rule.categoryId, reason: 'rule' };
+  else if (valid(hintId)) base = { categoryId: hintId, reason: 'guess' };
   else {
     const g = guess ? safe(() => guess(merchant)) : null;
     base = valid(g) ? { categoryId: g, reason: 'guess' } : { categoryId: FALLBACK_CATEGORY_ID, reason: 'fallback' };

@@ -198,6 +198,7 @@ export function getSettings(): Settings {
     alertThreshold: kv.alertThreshold ? Number(kv.alertThreshold) : DEFAULT_SETTINGS.alertThreshold,
     emailAlerts: kv.emailAlerts ? kv.emailAlerts === 'true' : DEFAULT_SETTINGS.emailAlerts,
     monthlyIncome: kv.monthlyIncome ? Number(kv.monthlyIncome) : DEFAULT_SETTINGS.monthlyIncome,
+    receiptSenders: kv.receiptSenders ?? DEFAULT_SETTINGS.receiptSenders,
   };
 }
 

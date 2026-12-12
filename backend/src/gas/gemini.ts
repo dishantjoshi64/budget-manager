@@ -106,3 +106,45 @@ export function readReceipt(imageBase64: string, mimeType: string, categories: r
     items: Array.isArray(out.items) ? out.items : [],
   };
 }
+
+export interface EmailReceiptAi {
+  isPurchaseReceipt: boolean;
+  isRefund: boolean;
+  merchant: string;
+  total: number;
+  date: string;
+}
+
+/** Reads a store's receipt email (for senders without a dedicated reader). */
+export function readReceiptEmail(subject: string, body: string): EmailReceiptAi | null {
+  if (!geminiAvailable()) return null;
+  const out = callGemini(
+    [
+      {
+        text:
+          'Is this email a receipt or order confirmation for money actually spent (not an ad, newsletter, ' +
+          'shipping update or quote)? If so, give the store name, the total charged in CAD including tax, ' +
+          'the purchase date as YYYY-MM-DD, and whether it is a refund.\n\n' +
+          `Subject: ${subject}\n\n${body.slice(0, 8000)}`,
+      },
+    ],
+    {
+      type: 'OBJECT',
+      properties: {
+        isPurchaseReceipt: { type: 'BOOLEAN' },
+        isRefund: { type: 'BOOLEAN' },
+        merchant: { type: 'STRING' },
+        total: { type: 'NUMBER' },
+        date: { type: 'STRING' },
+      },
+      required: ['isPurchaseReceipt', 'isRefund', 'merchant', 'total', 'date'],
+    },
+  ) as Partial<EmailReceiptAi>;
+  return {
+    isPurchaseReceipt: !!out.isPurchaseReceipt,
+    isRefund: !!out.isRefund,
+    merchant: out.merchant ?? '',
+    total: Number(out.total) || 0,
+    date: out.date ?? '',
+  };
+}

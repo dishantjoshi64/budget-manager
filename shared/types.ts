@@ -23,7 +23,7 @@ export interface Category {
   sortOrder: number;
 }
 
-export type TxnSource = 'chexy' | 'bill-email' | 'shortcut' | 'manual' | 'receipt' | 'recurring';
+export type TxnSource = 'chexy' | 'bill-email' | 'receipt-email' | 'shortcut' | 'manual' | 'receipt' | 'recurring';
 export type TxnStatus = 'posted' | 'upcoming';
 
 export interface Transaction {
@@ -61,6 +61,8 @@ export interface Settings {
   emailAlerts: boolean;
   /** Monthly income, optional; only used for the summary. */
   monthlyIncome: number;
+  /** Extra senders whose receipt emails are read by Gemini, comma-separated (e.g. orders@store.com). */
+  receiptSenders: string;
 }
 
 export interface CategorySummary {
@@ -148,7 +150,7 @@ export interface ApiResponseMap {
   deleteRule: { ok: true };
   saveRecurring: { recurring: Recurring };
   deleteRecurring: { ok: true };
-  importSetup: { categories: number; rules: number };
+  importSetup: { categories: number; rules: number; transactions: number };
   shortcut: { message: string; txnId: string; duplicate: boolean };
   parseReceipt: ReceiptParse;
 }
@@ -165,4 +167,6 @@ export interface SetupImport {
   rules?: Array<{ pattern: string; categoryId: string }>;
   settings?: Partial<Settings>;
   recurring?: Array<Pick<Recurring, 'merchant' | 'amount' | 'categoryId' | 'day'> & { id?: string }>;
+  /** Past spending to load once (e.g. the month before the app started). Importing twice adds nothing. */
+  transactions?: Array<{ date: string; amount: number; merchant: string; categoryId: string; note?: string; card?: string }>;
 }

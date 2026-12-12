@@ -59,6 +59,8 @@ export interface NewTxn {
   source: TxnSource;
   status?: TxnStatus;
   categoryId?: string;
+  /** Likely category from the source; learned rules and trips still win. */
+  categoryHint?: string;
   card?: string;
   note?: string;
   externalId?: string;
@@ -90,6 +92,7 @@ export function record(input: NewTxn): Recorded {
     categories: cats,
     rules,
     explicitId: input.categoryId,
+    hintId: input.categoryHint,
     guess: geminiAvailable() ? (m) => guessAndRemember(m, cats) : undefined,
   });
   if (choice.reason === 'rule') bumpRule(input.merchant);
@@ -282,7 +285,7 @@ export function seedDefaultCategories(): void {
   });
 }
 
-export function importSetup(setup: SetupImport): { categories: number; rules: number } {
+export function importSetup(setup: SetupImport): { categories: number; rules: number; transactions: number } {
   let nCats = 0;
   let nRules = 0;
   for (const c of setup.categories ?? []) {
@@ -298,8 +301,23 @@ export function importSetup(setup: SetupImport): { categories: number; rules: nu
     if (!db.categories.find(r.categoryId)) continue;
     saveRecurring({ ...r, id: r.id ?? slugify(r.merchant) });
   }
+  let nTxns = 0;
+  for (const t of setup.transactions ?? []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date) || !Number.isFinite(t.amount) || !db.categories.find(t.categoryId)) continue;
+    const r = record({
+      date: t.date,
+      amount: t.amount,
+      merchant: t.merchant,
+      categoryId: t.categoryId,
+      note: t.note,
+      card: t.card,
+      source: 'manual',
+      externalId: `import:${t.date}:${slugify(t.merchant)}:${round2(t.amount).toFixed(2)}`,
+    });
+    if (!r.duplicateOf) nTxns++;
+  }
   if (setup.settings) db.saveSettings(setup.settings);
-  return { categories: nCats, rules: nRules };
+  return { categories: nCats, rules: nRules, transactions: nTxns };
 }
 
 // ---- recurring card charges ---------------------------------------------

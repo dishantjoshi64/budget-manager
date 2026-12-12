@@ -6,6 +6,7 @@ import { h, money, monthLabel, shortDate } from '../dom';
 const SOURCE_LABEL: Record<Transaction['source'], string> = {
   chexy: 'Chexy',
   'bill-email': 'Bill email',
+  'receipt-email': 'Email receipt',
   shortcut: 'Apple Pay',
   manual: 'Manual',
   receipt: 'Receipt',

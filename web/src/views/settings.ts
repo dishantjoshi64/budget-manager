@@ -9,7 +9,7 @@ export function settingsView(): HTMLElement {
     null,
     h('h1', null, 'Settings'),
     connectionForm(),
-    isConnected() && app.data ? [alertsForm(), rulesList(), importForm()] : null,
+    isConnected() && app.data ? [alertsForm(), receiptSendersForm(), rulesList(), importForm()] : null,
   );
 }
 
@@ -53,6 +53,29 @@ function alertsForm(): HTMLElement {
     h('h2', null, 'Alerts'),
     h('label', null, 'Warn me when a category reaches (%)', threshold),
     h('label', { class: 'check' }, email, 'Email me at that point and when I go over'),
+    h('button', { type: 'submit', class: 'secondary' }, 'Save'),
+  );
+}
+
+function receiptSendersForm(): HTMLElement {
+  const senders = h('textarea', { rows: 3, placeholder: 'orders@store.com, receipts@another.ca', value: app.data!.settings.receiptSenders });
+  senders.value = app.data!.settings.receiptSenders;
+  return h(
+    'form',
+    {
+      class: 'card form',
+      onsubmit: (e: Event) => {
+        e.preventDefault();
+        void act(() => call('saveSettings', { settings: { receiptSenders: senders.value.trim() } }), 'Saved.');
+      },
+    },
+    h('h2', null, 'Store receipt emails'),
+    h(
+      'p',
+      { class: 'muted' },
+      'Esso, Skip and Roots receipts are read automatically. Add other stores’ sender addresses here and Gemini will read their receipts (needs the Gemini key).',
+    ),
+    senders,
     h('button', { type: 'submit', class: 'secondary' }, 'Save'),
   );
 }
@@ -102,7 +125,7 @@ function importForm(): HTMLElement {
         void act(async () => {
           const r = await call('importSetup', { setup });
           text.value = '';
-          toast(`Imported ${r.categories} categories and ${r.rules} rules.`);
+          toast(`Imported ${r.categories} categories, ${r.rules} rules and ${r.transactions} transactions.`);
         });
       },
     },

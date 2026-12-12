@@ -2,6 +2,9 @@
 
 import { parseChexyEmail } from '../parsers/chexy';
 import { BILL_PARSERS } from '../parsers/bills';
+import { RECEIPT_PARSERS, type ReceiptEmail } from '../parsers/receipts';
+import { round2 } from '../logic/text';
+import { readReceiptEmail } from './gemini';
 import { formatDate, getProp, nowIso, today } from './config';
 import * as db from './db';
 import { post, record } from './service';
@@ -9,7 +12,12 @@ import { post, record } from './service';
 const CHEXY_FROM = 'notifications@chexy.co';
 
 export function syncEmail(): { processed: number; recorded: number; skipped: string[] } {
-  const senders = [CHEXY_FROM, ...BILL_PARSERS.map((p) => p.from)];
+  const extraSenders = db
+    .getSettings()
+    .receiptSenders.split(/[\s,;]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => /^[^@\s]+@[^@\s]+$/.test(s));
+  const senders = [CHEXY_FROM, ...BILL_PARSERS.map((p) => p.from), ...RECEIPT_PARSERS.map((p) => p.from), ...extraSenders];
   const setupAt = Number(getProp('SETUP_AT') || 0);
   // Gmail's after: accepts unix seconds; newer_than keeps each run cheap.
   const query = `from:(${senders.join(' OR ')}) newer_than:30d${setupAt ? ` after:${setupAt}` : ''}`;
@@ -35,8 +43,12 @@ export function syncEmail(): { processed: number; recorded: number; skipped: str
     try {
       if (from.includes(CHEXY_FROM)) note = handleChexy(subject, body);
       else {
-        const parser = BILL_PARSERS.find((p) => from.includes(p.from));
-        note = parser ? handleBill(parser.parse(subject, body, emailDate), parser.provider) : 'unknown sender';
+        const bill = BILL_PARSERS.find((p) => from.includes(p.from));
+        const receipt = RECEIPT_PARSERS.find((p) => from.includes(p.from));
+        if (bill) note = handleBill(bill.parse(subject, body, emailDate), bill.provider);
+        else if (receipt) note = handleReceipt(receipt.parse(subject, body, emailDate), receipt.name);
+        else if (extraSenders.some((s) => from.includes(s))) note = handleReceipt(aiReceipt(subject, body, emailDate, from), from);
+        else note = 'unknown sender';
       }
     } catch (e) {
       note = `error: ${(e as Error).message}`;
@@ -85,6 +97,49 @@ function handleChexy(subject: string, body: string): string {
     note: feeNote(p.fee),
   });
   return 'recorded';
+}
+
+function handleReceipt(r: ReceiptEmail | null, source: string): string {
+  if (!r) return `skipped (not a ${source} receipt)`;
+  const all = db.transactions.all();
+  if (all.some((t) => t.externalId === r.key)) return 'already known';
+
+  if (r.refundOfKey) {
+    const original = all.find((t) => t.externalId === r.refundOfKey);
+    if (!original) return 'skipped (refund of a purchase the app never recorded; add it by hand if needed)';
+    record({
+      date: r.date,
+      amount: -Math.abs(original.amount),
+      merchant: original.merchant,
+      categoryId: original.categoryId,
+      card: original.card,
+      source: 'receipt-email',
+      externalId: r.key,
+      note: 'Refund (full order assumed; edit if partial)',
+    });
+    return 'recorded (refund)';
+  }
+  record({
+    date: r.date,
+    amount: r.amount,
+    merchant: r.merchant,
+    card: r.card,
+    categoryHint: r.categoryHint,
+    source: 'receipt-email',
+    externalId: r.key,
+    note: r.note,
+  });
+  return 'recorded';
+}
+
+/** Receipt from a sender listed in Settings, read by Gemini. */
+function aiReceipt(subject: string, body: string, emailDate: string, from: string): ReceiptEmail | null {
+  const ai = readReceiptEmail(subject, body);
+  if (!ai || !ai.isPurchaseReceipt || !(ai.total > 0)) return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ai.date) ? ai.date : emailDate;
+  const amount = round2(ai.isRefund ? -ai.total : ai.total);
+  const merchant = ai.merchant || from;
+  return { merchant, amount, date, key: `receipt:ai:${from}:${date}:${amount.toFixed(2)}` };
 }
 
 function feeNote(fee: number): string | undefined {

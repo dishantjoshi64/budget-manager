@@ -4,6 +4,7 @@ A personal budget app that fills itself in:
 
 - **Chexy** payments (rent, car, insurance) are read from Gmail: upcoming charges show up three days early, and become real spending when Chexy charges the card. The Chexy fee is included.
 - **Bills** paid by pre-authorized debit (Rogers, Bell) are read from their "your bill is ready" emails.
+- **Store receipt emails** (Esso app, SkipTheDishes, Roots online orders) are recorded automatically; a Roots return removes the order. Add any other store's sender address in Settings and Gemini reads its receipts.
 - **Apple Pay** taps are sent by an iPhone Shortcut, which then shows how much is left in that category.
 - **Receipts**: take a photo, and a mixed receipt (groceries + household…) is split by category, with tax shared out.
 - **Monthly card charges** with no email (e.g. a phone bill on autopay) are added automatically on their day each month.
@@ -19,7 +20,7 @@ Everything runs on free services: the web app on GitHub Pages, the backend on Go
 ## How it fits together
 
 ```
-Gmail (Chexy, Rogers, Bell) ──► Apps Script, every 15 min ──┐
+Gmail (Chexy, bills, receipts) ──► Apps Script, every 15 min ──┐
 iPhone Shortcut (Apple Pay tap) ──► Apps Script web app ─────┤──► Google Sheet
 Web app on GitHub Pages ──► Apps Script web app ─────────────┘
                               └──► Gemini (receipts, new merchants)
@@ -30,7 +31,7 @@ Web app on GitHub Pages ──► Apps Script web app ────────�
 | Path | What |
 |---|---|
 | `shared/` | Types shared by backend and web app |
-| `backend/src/parsers/` | Email readers (Chexy, bills) |
+| `backend/src/parsers/` | Email readers (Chexy, bills, store receipts) |
 | `backend/src/logic/` | Categorizing, budgets, duplicates, receipt split (pure, tested) |
 | `backend/src/gas/` | Apps Script parts: Sheet storage, Gmail sync, API, Gemini |
 | `backend/src/main.ts` | Entry points: `setup`, `syncEmail`, `daily` (recurring charges, due bills), `doPost` |
