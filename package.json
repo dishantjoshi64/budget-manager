@@ -16,6 +16,7 @@
   "devDependencies": {
     "@google/clasp": "^3.4.1",
     "@types/google-apps-script": "^2.0.18",
+    "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "typescript": "~5.9.3",
     "vite": "^8.4.2",
